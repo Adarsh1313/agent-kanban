@@ -1,52 +1,83 @@
 # Agent Kanban
 
-A local app that puts every AI coding chat (Claude Code, Codex, Antigravity) on one Kanban board:
-Running → Needs you → Review → Done. It drives each provider's own official app on your computer,
-shows how much of each plan's 5-hour and weekly limits is left, and keeps checking that every
-connection is healthy and up to date.
+*Every AI coding chat you have running, on one board.*
 
-## Status
+> Three agents are working in three different windows. One has been waiting for your "yes" for twenty minutes. Another just ran out of usage, and you can't remember which.
 
-| Part | State |
-|---|---|
-| Server (`apps/server`) | Built: Claude Code + Codex chats, board state, usage limits, chat history, connection health, HTTP + WebSocket API |
-| Design (`design/`) | Clickable prototype and design system |
-| Web app (`apps/web`) | Built: board, chat panel, New chat, usage, filters, notifications, All chats, Projects and Connections pages |
-| Connect and Antigravity | Built: Antigravity chats (Google's official ACP server), install / sign in / sign out / update for all three providers from the app, first-run onboarding |
-| Desktop app (`apps/desktop`) | Built: Windows app with its own window and tray, per-user installer |
+Agent Kanban is a local app that puts your Claude Code, Codex and Antigravity chats on one Kanban board, with your live usage limits beside it.
 
-## Run it
+![The board with chats in Running, Needs you, Review and Done, then the Connections page](docs/assets/tour.gif)
 
-Requires Node 22.18+. Claude Code, Codex and Antigravity can be installed and signed in from the app (Connections page or onboarding).
+*Demo data only. No real chats or accounts are shown.*
 
-Everyday use on Windows: install **Agent Kanban** with `apps/desktop/dist/Agent Kanban Setup <version>.exe`
-(no admin rights; Windows may warn that the app is unrecognised because it isn't signed: More info → Run anyway).
-It opens in its own window; closing the window keeps it running in the tray, and **Quit Agent Kanban** in the
-tray menu stops it and every chat. Your chats live in `~/.agent-kanban` and survive reinstalling.
+## Why I built it
 
-Desktop app commands:
+I use more than one coding agent. Each lives in its own app, with its own history and its own idea of how much of my plan is left.
 
-```bash
-npm run desktop        # build the web app and run the desktop app from source
-npm run desktop:dist   # build the installer into apps/desktop/dist
-npm run desktop:icons  # re-render the app and tray icons from design/assets
-```
+So I kept losing things. A chat sat blocked on a permission prompt behind another window. A 5-hour limit ran out in the middle of a task. I would finish work and not remember which tool I had done it in.
 
-The desktop app and browser mode (below) share `~/.agent-kanban`; only one runs at a time.
+I wanted one calm place to see it all: what is running, what needs me, what is ready to review, and where there is still room to work.
 
-Development (browser mode):
+## What it does
+
+- **One board for every agent.** Cards move on their own through Running, Needs you, Review and Done as the agent works.
+- **Your usage limits, always visible.** The 5-hour and weekly room left for each plan sits in the top bar, and New chat suggests the agent with the most left.
+- **It keeps going when a limit hits.** A chat that runs out of usage resumes at the reset, and follow-up messages queue up until then.
+- **Connections that look after themselves.** Install, sign in, update and sign out from the app, and see at a glance if anything is down or out of date.
+- **Your agents, not a copy of them.** It drives each provider's own official app on your computer. Your sign-in stays inside that app.
+
+## How it's built
+
+TypeScript throughout: a local Node server, a React and Vite web app, and an Electron shell for the Windows app.
+
+- **Official tools only.** One adapter per provider (Claude Agent SDK, `codex app-server`, Google's Antigravity server). The app never calls a provider's API with your subscription.
+- **Local first.** Chats, board state and usage history live in a SQLite file in `~/.agent-kanban`. Nothing leaves your machine.
+- **One server, two doors.** The same server runs inside the desktop app or on its own in a browser tab, sharing the same data.
+
+The reasoning behind each choice: [DECISIONS.md](DECISIONS.md). The terms I use: [GLOSSARY.md](GLOSSARY.md). Design system: [design/DESIGN.md](design/DESIGN.md).
+
+## Run it yourself
+
+Needs Node 22.18 or newer. Install and sign in to any of the agents from the app's Connections page.
 
 ```bash
 npm install
-npm test
-npm run build
-AGENT_KANBAN_PORT=3006 npm start
 ```
 
-The server prints a link with a one-time token. Open it to use Agent Kanban. The token changes on
-every restart. For development, `npm run dev -w apps/web` runs Vite on 3005 against the server on 3006.
+```bash
+npm run build
+```
 
-Design prototype:
+```bash
+npm start
+```
+
+The server prints a link with a one-time token. Open it. Set `AGENT_KANBAN_PORT` to choose a port.
+
+<details>
+<summary><b>Desktop app, development and tests</b></summary>
+
+### Desktop app (Windows)
+
+| | |
+|---|---|
+| `npm run desktop` | build the web app and run the desktop app from source |
+| `npm run desktop:dist` | build the installer into `apps/desktop/dist` |
+| `npm run desktop:icons` | re-render the app and tray icons from `design/assets` |
+
+The installer needs no admin rights. It is unsigned, so Windows may warn: More info, then Run anyway. Closing the window keeps the app in the tray; **Quit Agent Kanban** in the tray menu stops it and every chat.
+
+The desktop app and browser mode share `~/.agent-kanban` (override with `AGENT_KANBAN_HOME`). Only one runs at a time.
+
+### Development
+
+| | |
+|---|---|
+| `npm test` | server, web and desktop tests |
+| `npm run typecheck` | type-check the server and shared code |
+| `npm run dev:web` | Vite on 3005, talking to a server on 3006 |
+
+### Design prototype
 
 ```bash
 python -m http.server 3007 --directory design
@@ -54,10 +85,17 @@ python -m http.server 3007 --directory design
 
 Then open http://localhost:3007/board.html.
 
-## Docs
+More: [design spec](docs/specs/2026-10-22-agent-kanban-design.md) · [research notes](docs/research/) · [ADR: Electron](docs/adr/0001-electron-desktop-shell.md)
 
-- Spec: `docs/specs/2026-10-22-agent-kanban-design.md`
-- Roadmap and plans: `docs/superpowers/plans/`
-- Design brief and tokens: `design/DESIGN.md`, `design/tokens.css`
+</details>
 
-Parts of the provider integration logic are ported from [T3 Code](https://github.com/pingdotgg/t3code) (MIT); see `THIRD_PARTY_LICENSES`.
+## Where it's going
+
+- Side-by-side boards to compare a few projects at once.
+- A signed installer, so updates arrive on their own.
+
+---
+
+The board is quiet when the agents are working, and loud only when they need me. That was the whole idea.
+
+Parts of the provider logic are ported from [T3 Code](https://github.com/pingdotgg/t3code) (MIT); see `THIRD_PARTY_LICENSES`.
